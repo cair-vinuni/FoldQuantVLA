@@ -36,7 +36,9 @@ episode 0 per task, in degrees. Latency from `vla-bench` (2 views 512×512, 48 t
 
 On the real SO-101 arm (5 trials per task, sync mode) the full W8A8 model matches the
 original unquantized SmolVLA: 3/5 on task 1 and 0/5 on both drawer tasks, for both models.
-Per-task tables: [`results/smolvla/w8a8/`](../../../results/smolvla/w8a8/).
+Records: per-task action error in [`results/smolvla/w8a8/verify.json`](../../../results/smolvla/w8a8/verify.json),
+latency in [`results/smolvla/benchmark.json`](../../../results/smolvla/benchmark.json), vision calibration
+statistics in [`results/smolvla/w8a8/calib_vision_3t.json`](../../../results/smolvla/w8a8/calib_vision_3t.json).
 
 On the robot, the server logged a median of about 94–135 ms per request (sync mode) vs
 48.6 ms in `vla-bench`. The most likely cause is the laptop GPU lowering its clocks while
