@@ -37,6 +37,36 @@ On the real SO-101 arm (5 trials per task, sync mode) the full W8A8 model matche
 original unquantized SmolVLA: 3/5 on task 1 and 0/5 on both drawer tasks, for both models.
 Per-task tables: [`results/smolvla/w8a8/`](../../../results/smolvla/w8a8/).
 
+On the robot, the server logged a median of about 94–135 ms per request (sync mode) vs
+48.6 ms in `vla-bench`. The most likely cause is the laptop GPU lowering its clocks while
+idle between requests, so the speed-up is not yet visible on the robot.
+
+## Design notes
+
+**Where the drop comes from.** Before writing integer files, the whole model was
+fake-quantized in PyTorch (fp32) and compared with bf16 on 20 task-1 frames:
+
+| scheme (whole model) | mean arm error | notes |
+|---|--:|---|
+| W8A8, plain round-to-nearest | 0.43° | mostly from **activation** outliers in vision and the VLM |
+| W8A8 + SmoothQuant + Hadamard | 0.13° | almost no drop: the scheme used here |
+| W4A4 + SmoothQuant + Hadamard (RTN) | 3.65° | VLM ~55% (layers 0–3), vision ~36% (spread, layer 0 worst), expert ~7% |
+
+The largest activation outliers (max/RMS) are at the connector (15.5), vision fc2 (15.2)
+and VLM down (13.0); the Hadamard rotation removes most of the rounding error there.
+
+**Why vision needs more than the LLM recipe.** SigLIP uses LayerNorm (γ and β), so the
+SmoothQuant vector is folded into both. fc2 (after GELU) and the connector (after pixel
+shuffle) have no norm in front of them, so their vector is applied at runtime (`.ascale`).
+Vision W8A8 adds about 0.03° over float vision. Without SmoothQuant (rotation + RTN only)
+the max error is 1.57°; with SmoothQuant + `ascale` it is 0.97°. Keeping layer 0 or the
+connector in float gave no clear improvement.
+
+**Calibration on all 3 tasks.** Vision was first calibrated on task 1 only (mean error
+0.19° / 0.20° / 0.21°, max up to 3.05° on task 2). Recalibrating on episode 1 of all three
+tasks (`calib_vision_3t.py`) gives 0.13° / 0.19° / 0.24°, with the max at or below 2.24°
+on every task; this is the variant in the results table.
+
 ## Requirements
 
 - This repo installed (`pip install -e .`), plus `lerobot` with SmolVLA support.
@@ -105,4 +135,6 @@ python eval_tasks.py --ref smolvla-bf16.gguf --add fq_w8a8_vit=smolvla-fq-w8a8-v
   SmolVLA extensions that are not yet part of vla.cpp's `docs/QUANTIZATION.md`.
 - The export writes a GGUF directly, not FoldQuantVLA's quantized checkpoint format.
 - Offline error is measured on 20 frames per task; the robot trial is one session with
-  5 trials per task.
+  5 trials per task, sync mode only.
+- The numbers above come from the original research versions of these scripts; the
+  cleaned-up versions here have been byte-compiled but not yet re-run end to end.
