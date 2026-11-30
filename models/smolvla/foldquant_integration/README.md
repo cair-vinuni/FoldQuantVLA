@@ -1,0 +1,108 @@
+# FoldQuant on SmolVLA (deployed through vla.cpp)
+
+This folder applies FoldQuant to [SmolVLA](https://huggingface.co/lerobot/smolvla_base)
+(SmolVLM2-500M backbone + action expert, ~450M parameters) and writes a calibrated
+FoldQuant GGUF that runs on [vla.cpp](https://github.com/VinRobotics/vla.cpp)'s integer
+kernels. Unlike the GR00T and π₀.₅ adapters in this repo, there is no TensorRT engine:
+calibration runs in PyTorch (lerobot), and the runtime is vla.cpp.
+
+Discussion: cair-vinuni/FoldQuantVLA#3. Full evaluation: VinRobotics/vla.cpp#89.
+
+## What is quantized
+
+| module | sites | recipe |
+|---|--:|---|
+| VLM (16 text-decoder layers, width 960) | 112 | FoldQuant LLM recipe: SmoothQuant α = 0.4 folded into the RMSNorm gains (`compute_sq_scales_llm`, `apply_sq_fold`), block Hadamard 64, per-row INT8 weights, per-token INT8 activations |
+| action expert (16 layers, width 720) | 112 | same recipe; the residual stream is padded 720 → 768 so K and N are multiples of 64 (exact: gain × √(D/P), eps × D/P, zero output rows for o/down) |
+| vision encoder (12 SigLIP layers) + connector | 73 | extension: SmoothQuant folded into LayerNorm γ **and** β for q/k/v and fc1; a runtime activation scale (`.ascale`) for fc2 (after GELU) and the connector (after pixel shuffle); Hadamard 64; per-row INT8 weights |
+
+The 4-bit variants use GPTQ (`foldquant.llm_gptq`) with o/down kept at INT8; the VLM
+residual is then padded 960 → 1024 because the INT4 kernel needs K % 256 == 0.
+
+## Results (SO-101 3-task checkpoint, RTX 3060 Laptop)
+
+Mean action error over the 5 arm joints vs the bf16 model with fixed noise, 20 frames of
+episode 0 per task, in degrees. Latency from `vla-bench` (2 views 512×512, 48 tokens,
+`--flash-attn 1 --mm-prec default`).
+
+| model | task 1 | task 2 | task 3 | latency | file |
+|---|--:|--:|--:|--:|--:|
+| noise floor (noise seed change only) | 1.08° | 1.33° | 1.33° | | |
+| bf16 | 0 | 0 | 0 | 75.4 ms | 815 MB |
+| stock Q8_0 | 0.11° | 0.15° | 0.11° | 75.6 ms | 657 MB |
+| FoldQuant W8A8, VLM + expert | 0.15° | 0.16° | 0.17° | 55.9 ms | 574 MB |
+| **FoldQuant W8A8, VLM + expert + vision** | **0.13°** | **0.19°** | **0.24°** | **48.6 ms** | **478 MB** |
+
+On the real SO-101 arm (5 trials per task, sync mode) the full W8A8 model matches the
+original unquantized SmolVLA: 3/5 on task 1 and 0/5 on both drawer tasks, for both models.
+Per-task tables: [`results/smolvla/w8a8/`](../../../results/smolvla/w8a8/).
+
+## Requirements
+
+- This repo installed (`pip install -e .`), plus `lerobot` with SmolVLA support.
+- A vla.cpp checkout with the SmolVLA FoldQuant runtime, built with CUDA
+  (`VLA_CPP_DIR`). The exporters import its `scripts/foldquant_ref.py` and
+  `scripts/quantize_gguf.py` and the `gguf` Python package.
+- For `eval_tasks.py`: the vla.cpp LeRobot client package (`lerobot.vla_cpp`).
+- The SmolVLA checkpoint (lerobot format) and episodes 0–1 of the three SO-101 datasets
+  listed in [`paths.py`](paths.py).
+
+All paths are set through environment variables, documented in [`paths.py`](paths.py):
+
+```bash
+export SMOLVLA_CKPT=/path/to/smolvla_so101_left_arm_3tasks
+export SMOLVLA_DATA_T1=/path/to/task1 SMOLVLA_DATA_T2=/path/to/task2 SMOLVLA_DATA_T3=/path/to/task3
+export VLA_CPP_DIR=/path/to/vla.cpp
+export SMOLVLA_OUT=outputs/smolvla
+```
+
+## Pipeline (W8A8, VLM + expert + vision)
+
+Run from this folder. Calibration runs on CPU.
+
+```bash
+# 0. float GGUF from the lerobot checkpoint (vla.cpp)
+python $VLA_CPP_DIR/scripts/convert_smolvla_to_gguf.py --ckpt $SMOLVLA_CKPT --out smolvla-bf16.gguf
+
+# 1. calibration
+python calib_sq.py                   # VLM SmoothQuant vectors -> $SMOLVLA_OUT/sq_scales_vlm.npz
+python calib_expert.py --wbits 8     # expert codes, padded 720->768 -> expert_codes_w8.npz
+python calib_vision_3t.py            # vision / connector vectors -> calib_vision_3t.npz
+
+# 2. export
+python export_fq_gguf.py --in smolvla-bf16.gguf --out smolvla-fq-w8a8.gguf \
+    --expert $SMOLVLA_OUT/expert_codes_w8.npz
+python export_vision_fq.py --in smolvla-fq-w8a8.gguf --out smolvla-fq-w8a8-vit.gguf \
+    --calib $SMOLVLA_OUT/calib_vision_3t.npz
+
+# 3. offline check vs bf16 on the 3 tasks (no robot)
+python eval_tasks.py --ref smolvla-bf16.gguf --add fq_w8a8_vit=smolvla-fq-w8a8-vit.gguf
+```
+
+4-bit variants: `calib_gptq.py --wbits 4 --site-bits o:8,down:8` and
+`calib_expert.py --wbits 4`, then `export_fq_gguf.py --wbits 4 --site-bits o:8,down:8
+--codes <gptq npz> --llm-pad 1024 --expert expert_codes_w4_o8_down8_xkv8.npz`.
+
+## Files
+
+| file | role |
+|---|---|
+| `paths.py` | checkpoint, dataset, vla.cpp and output locations (environment variables) |
+| `load_policy.py` | load the lerobot SmolVLA policy on CPU |
+| `vlm_fakequant.py` | shared loaders and `run()`; standalone, a fake-quant scheme sweep on the VLM |
+| `calib_sq.py` | VLM SmoothQuant vectors |
+| `calib_gptq.py` | GPTQ codes for the 4-bit VLM sites |
+| `calib_expert.py` | action expert: SmoothQuant fold, padding, GPTQ/RTN codes |
+| `calib_vision_3t.py` | vision encoder + connector SmoothQuant / activation-scale vectors |
+| `export_fq_gguf.py` | write the FoldQuant GGUF (VLM + expert) |
+| `export_vision_fq.py` | add the vision sites to that GGUF |
+| `eval_tasks.py`, `replay_client.py` | replay recorded frames through vla-server and compare with bf16 |
+
+## Limitations
+
+- The GGUF keys for padding, per-site expert widths and vision sites
+  (`smolvla.quant.llm_pad_to`, `action_pad_to`, `action_site_bits`, `vision_*`) are
+  SmolVLA extensions that are not yet part of vla.cpp's `docs/QUANTIZATION.md`.
+- The export writes a GGUF directly, not FoldQuantVLA's quantized checkpoint format.
+- Offline error is measured on 20 frames per task; the robot trial is one session with
+  5 trials per task.
