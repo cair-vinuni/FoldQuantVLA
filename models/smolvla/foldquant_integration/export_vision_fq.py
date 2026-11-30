@@ -11,7 +11,7 @@ Per SigLIP layer i (all in fp32):
   fc2  runtime ascale a (GELU output): W_fc2[:, c] *= a[c], `.ascale` = a
 and the connector mm.fc (pixel-shuffled input): runtime ascale. Then every site
 W' = W . H64^T and per-row symmetric RTN (or GPTQ codes from --codes). Without --calib
-every s / a is 1 (plain rotation + RTN: the speed spike).
+every s / a is 1 (rotation + RTN only, no SmoothQuant).
 
     VLA_CPP_DIR=<vla.cpp checkout> python export_vision_fq.py \
         --in smolvla-3tasks-fq-w8a8.gguf --out smolvla-3tasks-fq-w8a8-vit.gguf \

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 The FoldQuant Authors.
 # Licensed under the Apache License, Version 2.0; see LICENSE.
 
-"""Step 1: emulate FoldQuant W8A8 on SmolVLA's VLM ("the brain") and compare actions with float.
+"""Fake-quantize SmolVLA's VLM with FoldQuant schemes and compare actions with float.
 
 What it does, in order:
   1. Load the SO-101 SmolVLA checkpoint in PyTorch (float32, CPU).
@@ -13,11 +13,11 @@ What it does, in order:
      fake-quantize the VLM with FoldQuantVLA's own functions, run the evaluation
      frames again with the same noise, compare, then restore the float weights.
 
-Schemes (each adds one trick):
-  w8a8     : plain rounding, per output row (weights) / per token (activations)
-  w8a8_s   : + SmoothQuant (trick 1)
-  w8a8_sr  : + block-64 Hadamard rotation (trick 2)  <- FoldQuant's default W8A8
-  w4a4_sr  : 4-bit with tricks 1+2 but plain rounding instead of GPTQ (trick 3 missing)
+Schemes (each adds one step):
+  w8a8     : round-to-nearest, per output row (weights) / per token (activations)
+  w8a8_s   : + SmoothQuant
+  w8a8_sr  : + block-64 Hadamard rotation  <- FoldQuant's default W8A8
+  w4a4_sr  : 4-bit with SmoothQuant + rotation, round-to-nearest instead of GPTQ
 
 Run (from this folder):
   SMOLVLA_CKPT=<checkpoint dir> SMOLVLA_DATA_T1=<task-1 dataset> python vlm_fakequant.py
@@ -107,7 +107,7 @@ def main():
     t0 = time.time()
     policy = load_policy()
     pre, post = make_processors(policy)
-    vlm = policy.model.vlm_with_expert.get_vlm_model().text_model  # the 16 "brain" layers
+    vlm = policy.model.vlm_with_expert.get_vlm_model().text_model  # the 16 VLM decoder layers
     print(f"[load] {time.time() - t0:.0f}s", flush=True)
 
     eval_idx = [10 * i for i in range(args.n_eval)]
@@ -127,7 +127,7 @@ def main():
         bits, use_sq, rot_bs = SCHEMES[name]
         t0 = time.time()
         if use_sq:
-            # Trick 1, step a: run the float model on calibration frames, record each
+            # SmoothQuant: run the float model on the calibration frames, record each
             # channel's largest |activation| at every q/gate/down input, compute s.
             sq = compute_sq_scales_llm(vlm, calib_b, alpha=SQ_ALPHA,
                                        forward_fn=lambda b: run(policy, [b], noise))
@@ -136,7 +136,7 @@ def main():
             for i, layer in enumerate(vlm.layers):  # s = 1 everywhere: no SmoothQuant
                 h, f = layer.self_attn.q_proj.in_features, layer.mlp.down_proj.in_features
                 sq.update({f"L{i}_qkv": torch.ones(h), f"L{i}_gateup": torch.ones(h), f"L{i}_down": torch.ones(f)})
-        # Tricks 1b + 2 + rounding: fold s and the rotation into the weights, round
+        # Fold s and the rotation into the weights, round
         # the weights per row, and hook every Linear to rotate + round its input.
         handle = install_llm_per_row_emulation(vlm, sq_scales=sq, gptq_hessians=None, rot_bs=rot_bs, bits=bits)
         try:

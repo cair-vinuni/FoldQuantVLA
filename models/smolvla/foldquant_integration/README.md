@@ -6,7 +6,8 @@ FoldQuant GGUF that runs on [vla.cpp](https://github.com/VinRobotics/vla.cpp)'s 
 kernels. Unlike the GR00T and π₀.₅ adapters in this repo, there is no TensorRT engine:
 calibration runs in PyTorch (lerobot), and the runtime is vla.cpp.
 
-Discussion: cair-vinuni/FoldQuantVLA#3. Full evaluation: VinRobotics/vla.cpp#89.
+Discussion: [cair-vinuni/FoldQuantVLA#3](https://github.com/cair-vinuni/FoldQuantVLA/issues/3).
+Full evaluation: [VinRobotics/vla.cpp#89](https://github.com/VinRobotics/vla.cpp/issues/89).
 
 ## What is quantized
 
@@ -71,9 +72,13 @@ on every task; this is the variant in the results table.
 
 - This repo installed (`pip install -e .`), plus `lerobot` with SmolVLA support.
 - A vla.cpp checkout with the SmolVLA FoldQuant runtime, built with CUDA
-  (`VLA_CPP_DIR`). The exporters import its `scripts/foldquant_ref.py` and
+  (`VLA_CPP_DIR`). This runtime is not upstream yet; it is on the
+  [`research/smolvla-fq-runtime`](https://github.com/hientran-ai/vla.cpp/tree/research/smolvla-fq-runtime)
+  branch of a vla.cpp fork. The exporters import its `scripts/foldquant_ref.py` and
   `scripts/quantize_gguf.py` and the `gguf` Python package.
-- For `eval_tasks.py`: the vla.cpp LeRobot client package (`lerobot.vla_cpp`).
+- For `eval_tasks.py`: the vla.cpp LeRobot client package (`lerobot.vla_cpp`, `VlaCppClient`).
+  It is not published yet, so the evaluation step cannot be reproduced without it;
+  calibration and export do not need it.
 - The SmolVLA checkpoint (lerobot format) and episodes 0–1 of the three SO-101 datasets
   listed in [`paths.py`](paths.py).
 

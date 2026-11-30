@@ -4,8 +4,8 @@
 """Stage A of the FoldQuant export: calibrate SmoothQuant scales for SmolVLA's VLM.
 
 Runs the shipped PyTorch policy (VLM in bf16, as FoldQuant calibrates) on the
-calibration frames 5, 15, ..., 195 of task 1 episode 0 (the same frames as
-localize_full.py; eval frames 0, 10, ... are never used here) and calls
+calibration frames 5, 15, ..., 195 of task 1 episode 0 (the evaluation frames
+0, 10, ... are never used here) and calls
 FoldQuantVLA's own compute_sq_scales_llm (alpha 0.4). Output: one npz with
 L{i}_qkv (960), L{i}_gateup (960), L{i}_down (2560) for i in 0..15.
 
