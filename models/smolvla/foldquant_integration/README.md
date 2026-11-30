@@ -22,17 +22,25 @@ residual is then padded 960 → 1024 because the INT4 kernel needs K % 256 == 0.
 
 ## Results (SO-101 3-task checkpoint, RTX 3060 Laptop)
 
-Mean action error over the 5 arm joints vs the bf16 model with fixed noise, 20 frames of
-episode 0 per task, in degrees. Latency from `vla-bench` (2 views 512×512, 48 tokens,
-`--flash-attn 1 --mm-prec default`).
+Mean action error over the 5 arm joints, in degrees, vs the reference: the bf16 model with
+default flags and fixed noise (seed 42), 20 frames of episode 0 per task. Every row below
+runs with `--flash-attn 1 --mm-prec default`; latency from `vla-bench` (2 views 512×512,
+48 tokens, 30 repetitions).
 
 | model | task 1 | task 2 | task 3 | latency | file |
 |---|--:|--:|--:|--:|--:|
-| noise floor (noise seed change only) | 1.08° | 1.33° | 1.33° | | |
-| bf16 | 0 | 0 | 0 | 75.4 ms | 815 MB |
+| noise floor (bf16, noise seed 43 instead of 42) | 1.08° | 1.33° | 1.33° | | |
+| bf16 | 0.03° | 0.03° | 0.03° | 75.4 ms | 815 MB |
 | stock Q8_0 | 0.11° | 0.15° | 0.11° | 75.6 ms | 657 MB |
-| FoldQuant W8A8, VLM + expert | 0.15° | 0.16° | 0.17° | 55.9 ms | 574 MB |
-| **FoldQuant W8A8, VLM + expert + vision** | **0.13°** | **0.19°** | **0.24°** | **48.6 ms** | **478 MB** |
+| FoldQuant W8A8, VLM + expert (vision float) | 0.15° | 0.16° | 0.17° | 55.9 ms | 574 MB |
+| FoldQuant W8A8, whole model, vision calibrated on task 1 | 0.19° | 0.20° | 0.20° | | 478 MB |
+| **FoldQuant W8A8, whole model, vision calibrated on 3 tasks** | **0.13°** | **0.19°** | **0.24°** | **48.6 ms** | **478 MB** |
+| FoldQuant W4A8 (GPTQ, o/down 8-bit) + vision W8A8 | 0.86° | 1.32° | 1.21° | 48.3 ms | 390 MB |
+
+The bf16 row is not 0 because it uses the faster flags; the flags alone move the actions by
+0.03°. W4A8 is no faster than W8A8 here (the 4-bit codes are widened to INT8 at load time,
+since vla.cpp has no W4A8 CUDA kernel) and its error is close to the noise floor, so W8A8 is
+the recommended scheme.
 
 On the real SO-101 arm (5 trials per task, sync mode) the full W8A8 model matches the
 original unquantized SmolVLA: 3/5 on task 1 and 0/5 on both drawer tasks, for both models.
