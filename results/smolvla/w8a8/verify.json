@@ -1,0 +1,201 @@
+{
+  "checkpoint": "khanhnd61/smolvla_so101_left_arm_3tasks",
+  "reference": "bf16 GGUF, default vla-server flags, noise seed 42",
+  "frames": "episode 0 of each task, 20 frames spread over the episode (calibration uses other frames / episode 1)",
+  "seed": 42,
+  "units": {
+    "arm_mean": "mean |diff| over the 5 arm joints, degrees",
+    "arm_max": "max |diff| over the 5 arm joints, degrees",
+    "grip_mean": "mean |diff| of the gripper, 0-100 scale",
+    "cos_min": "min per-frame cosine of the normalized 50x6 action chunk"
+  },
+  "flags": "--flash-attn 1 --mm-prec default for every variant except the reference and the noise floor",
+  "script": "models/smolvla/foldquant_integration/eval_tasks.py",
+  "date": "2026-11-27",
+  "variants": {
+    "noise_seed43": {
+      "description": "bf16, noise seed 43 instead of 42 (noise floor)",
+      "tasks": {
+        "task1": {
+          "cos_min": 0.9884,
+          "arm_mean": 1.0781,
+          "arm_max": 8.4966,
+          "grip_mean": 0.5192
+        },
+        "task2": {
+          "cos_min": 0.9937,
+          "arm_mean": 1.3342,
+          "arm_max": 9.2127,
+          "grip_mean": 0.4596
+        },
+        "task3": {
+          "cos_min": 0.974,
+          "arm_mean": 1.3279,
+          "arm_max": 13.1198,
+          "grip_mean": 0.5914
+        }
+      }
+    },
+    "bf16_robotflags": {
+      "description": "bf16 with --flash-attn 1 --mm-prec default",
+      "tasks": {
+        "task1": {
+          "cos_min": 1.0,
+          "arm_mean": 0.0317,
+          "arm_max": 0.4993,
+          "grip_mean": 0.0188
+        },
+        "task2": {
+          "cos_min": 1.0,
+          "arm_mean": 0.0346,
+          "arm_max": 0.2457,
+          "grip_mean": 0.0138
+        },
+        "task3": {
+          "cos_min": 1.0,
+          "arm_mean": 0.0337,
+          "arm_max": 0.2591,
+          "grip_mean": 0.0142
+        }
+      }
+    },
+    "q8_0": {
+      "description": "stock vla.cpp Q8_0",
+      "tasks": {
+        "task1": {
+          "cos_min": 0.9999,
+          "arm_mean": 0.1066,
+          "arm_max": 0.5014,
+          "grip_mean": 0.048
+        },
+        "task2": {
+          "cos_min": 1.0,
+          "arm_mean": 0.1486,
+          "arm_max": 1.2743,
+          "grip_mean": 0.0654
+        },
+        "task3": {
+          "cos_min": 0.9999,
+          "arm_mean": 0.1114,
+          "arm_max": 0.5286,
+          "grip_mean": 0.0477
+        }
+      }
+    },
+    "fq_w8a8": {
+      "description": "FoldQuant W8A8 VLM + expert, vision float",
+      "tasks": {
+        "task1": {
+          "cos_min": 0.9996,
+          "arm_mean": 0.1448,
+          "arm_max": 1.2722,
+          "grip_mean": 0.0898
+        },
+        "task2": {
+          "cos_min": 0.9999,
+          "arm_mean": 0.1581,
+          "arm_max": 0.8314,
+          "grip_mean": 0.0676
+        },
+        "task3": {
+          "cos_min": 0.9996,
+          "arm_mean": 0.1683,
+          "arm_max": 1.1722,
+          "grip_mean": 0.0846
+        }
+      }
+    },
+    "fq_vit_w8a8": {
+      "description": "FoldQuant W8A8 VLM + expert + vision, vision calibrated on task 1 only",
+      "tasks": {
+        "task1": {
+          "cos_min": 0.9994,
+          "arm_mean": 0.1874,
+          "arm_max": 1.3709,
+          "grip_mean": 0.0836
+        },
+        "task2": {
+          "cos_min": 0.9999,
+          "arm_mean": 0.2041,
+          "arm_max": 3.0531,
+          "grip_mean": 0.0834
+        },
+        "task3": {
+          "cos_min": 0.9997,
+          "arm_mean": 0.2048,
+          "arm_max": 2.0044,
+          "grip_mean": 0.0943
+        }
+      }
+    },
+    "vit_sq3t": {
+      "description": "FoldQuant W8A8 VLM + expert + vision, vision calibrated on 3 tasks (final)",
+      "tasks": {
+        "task1": {
+          "cos_min": 0.9997,
+          "arm_mean": 0.1337,
+          "arm_max": 2.1177,
+          "grip_mean": 0.0786
+        },
+        "task2": {
+          "cos_min": 1.0,
+          "arm_mean": 0.1874,
+          "arm_max": 0.8823,
+          "grip_mean": 0.0631
+        },
+        "task3": {
+          "cos_min": 0.9996,
+          "arm_mean": 0.2396,
+          "arm_max": 2.2407,
+          "grip_mean": 0.0606
+        }
+      }
+    },
+    "fq_w4a8": {
+      "description": "FoldQuant W4A8 VLM + expert (GPTQ, o/down 8-bit), vision float",
+      "tasks": {
+        "task1": {
+          "cos_min": 0.9808,
+          "arm_mean": 0.833,
+          "arm_max": 11.9784,
+          "grip_mean": 0.3326
+        },
+        "task2": {
+          "cos_min": 0.9969,
+          "arm_mean": 1.2957,
+          "arm_max": 5.6277,
+          "grip_mean": 0.5146
+        },
+        "task3": {
+          "cos_min": 0.9919,
+          "arm_mean": 1.164,
+          "arm_max": 10.1285,
+          "grip_mean": 0.61
+        }
+      }
+    },
+    "w4a8_vit_sq3t": {
+      "description": "FoldQuant W4A8 VLM + expert, vision W8A8 (3-task calibration)",
+      "tasks": {
+        "task1": {
+          "cos_min": 0.9804,
+          "arm_mean": 0.8606,
+          "arm_max": 11.9114,
+          "grip_mean": 0.3656
+        },
+        "task2": {
+          "cos_min": 0.9968,
+          "arm_mean": 1.3206,
+          "arm_max": 5.969,
+          "grip_mean": 0.5136
+        },
+        "task3": {
+          "cos_min": 0.991,
+          "arm_mean": 1.2096,
+          "arm_max": 10.3962,
+          "grip_mean": 0.6223
+        }
+      }
+    }
+  }
+}

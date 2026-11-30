@@ -1,0 +1,52 @@
+{
+  "device": "NVIDIA GeForce RTX 3060 Laptop GPU (WSL2)",
+  "tool": "vla-bench (vla.cpp)",
+  "inputs": "2 camera views 512x512, 48 language tokens",
+  "flags": "--flash-attn 1 --mm-prec default",
+  "repetitions": 30,
+  "date": "2026-11-27",
+  "file_mb": {
+    "bf16": 815,
+    "q8_0": 657,
+    "fq_w8a8": 574,
+    "vit_sq3t": 478,
+    "w4a8_vit_sq3t": 390
+  },
+  "arms": {
+    "bf16": {
+      "min_ms": 74.0,
+      "mean_ms": 75.4,
+      "p50_ms": 75.5,
+      "p90_ms": 76.1,
+      "vision_ms": 44.1
+    },
+    "q8_0": {
+      "min_ms": 74.6,
+      "mean_ms": 75.6,
+      "p50_ms": 75.6,
+      "p90_ms": 76.3,
+      "vision_ms": 44.2
+    },
+    "fq_w8a8": {
+      "min_ms": 54.6,
+      "mean_ms": 55.9,
+      "p50_ms": 55.8,
+      "p90_ms": 56.5,
+      "vision_ms": 31.0
+    },
+    "vit_sq3t": {
+      "min_ms": 47.7,
+      "mean_ms": 48.6,
+      "p50_ms": 48.6,
+      "p90_ms": 49.2,
+      "vision_ms": 23.8
+    },
+    "w4a8_vit_sq3t": {
+      "min_ms": 47.4,
+      "mean_ms": 48.3,
+      "p50_ms": 48.3,
+      "p90_ms": 48.9,
+      "vision_ms": 23.7
+    }
+  }
+}
