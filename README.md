@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://review-artifact-27f4.github.io/foldquantvla/"><img alt="Project Page" src="https://img.shields.io/badge/Project-Page-2E8B57"></a>
+  <a href="https://foldquantvla.github.io/"><img alt="Project Page" src="https://img.shields.io/badge/Project-Page-2E8B57"></a>
   <a href="https://arxiv.org/abs/2609.24433"><img alt="arXiv 2609.24433" src="https://img.shields.io/badge/arXiv-2609.24433-B31B1B"></a>
 </p>
 
