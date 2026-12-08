@@ -14,7 +14,7 @@
   <img alt="Native INT4 / INT8" src="https://img.shields.io/badge/precision-W4A4%20%7C%20W8A8%20native-B9141A">
   <img alt="Runtime" src="https://img.shields.io/badge/runtime-TensorRT%2010%20%2F%2011-17201C">
   <img alt="Targets" src="https://img.shields.io/badge/native%20INT4-sm__87%20Orin%20%7C%20sm__89%20Ada-627067">
-  <img alt="Families" src="https://img.shields.io/badge/VLA%20families-GR00T%20N1.5%2FN1.6%2FN1.7%20%7C%20%CF%80%E2%82%80.%E2%82%85-78877E">
+  <img alt="Families" src="https://img.shields.io/badge/VLA%20families-GR00T%20N1.5%2FN1.6%2FN1.7%20%7C%20%CF%80%E2%82%80.%E2%82%85%20%7C%20SmolVLA-78877E">
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%20%7C%203.11-DAE3DC">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache%202.0-F2F5F2"></a>
 </p>
@@ -28,6 +28,10 @@ natively on the device's INT8 / INT4 tensor cores (not simulated), via
 
 ## News
 
+- **2026-12:** SmolVLA support in [`models/smolvla`](models/smolvla/foldquant_integration/README.md):
+  FoldQuant W8A8 on the VLM, the action expert and the vision encoder, deployed with
+  vla.cpp. On an RTX 3060 Laptop the full W8A8 model runs at 48.6 ms against 75.4 ms
+  in bf16, with action error below the seed-noise floor.
 - **2026-10:** FoldQuant models now run in [vla.cpp](https://github.com/VinRobotics/vla.cpp)
   as well, without TensorRT. vla.cpp converts a FoldQuantVLA quantized checkpoint
   to GGUF with every quantized layer byte-identical to our TensorRT graphs, and
@@ -69,10 +73,15 @@ pinned upstream releases under `models/<family>/`. Each release adds a
 | GR00T N1.6 | NVIDIA Isaac GR00T, `n1.6.1-release` (`5dc80c4a`) | [`models/groot_n1_6`](models/groot_n1_6/foldquant_integration/README.md) | ✓ |
 | GR00T N1.5 | NVIDIA Isaac GR00T, `n1.5-release` (`4af2b622`) | [`models/groot_n1_5`](models/groot_n1_5/foldquant_integration/README.md) | ✓ |
 | π₀.₅ | openpi, `main` (`215abfb2`) | [`models/pi05`](models/pi05/foldquant_integration/README.md) | ✓ |
+| SmolVLA | LeRobot, [`lerobot/smolvla_base`](https://huggingface.co/lerobot/smolvla_base) | [`models/smolvla`](models/smolvla/foldquant_integration/README.md) | vla.cpp ([`2dedd11`](https://github.com/hientran-ai/vla.cpp/tree/2dedd11d9394d0185f0066c5e035f85465e5859b)) |
 
 Support covers export, engine build, held-out drift, latency, LIBERO, and
 policy serving. GR00T runs LIBERO in process; π₀.₅ uses a separate upstream
-client environment and a running policy server.
+client environment and a running policy server. SmolVLA is the exception:
+it has no TensorRT engine and no LIBERO evaluator. Calibration runs in
+PyTorch (LeRobot), the runtime is vla.cpp at
+[`2dedd11`](https://github.com/hientran-ai/vla.cpp/tree/2dedd11d9394d0185f0066c5e035f85465e5859b), and accuracy is measured as action
+error against the bf16 reference on an SO-101 checkpoint.
 
 [`results/`](results) holds the held-out drift and desktop latency records
 for the W8A8 and W4A4 arms; every table, the protocol and the LIBERO and
@@ -136,6 +145,7 @@ models/groot_n1_7/    upstream GR00T N1.7 + foldquant_integration/
 models/groot_n1_6/    upstream GR00T N1.6.1 + foldquant_integration/
 models/groot_n1_5/    upstream GR00T N1.5 + foldquant_integration/
 models/pi05/          upstream openpi (π₀ / π₀.₅ PyTorch path) + foldquant_integration/
+models/smolvla/       foldquant_integration/ only: SmolVLA calibration and vla.cpp GGUF export
 third_party/          CUTLASS (submodule), vendored TensorRT public headers
 tests/                unit tests for the algorithm, emitters, kernel locator / build
 results/              held-out drift and latency records behind the paper's tables
@@ -200,6 +210,11 @@ for latency on an RTX 4070 Ti SUPER. Without a GPU:
 python scripts/check_records.py               # the invariants every record must satisfy
 python scripts/results_tables.py              # the drift (protocol P2) and latency tables
 ```
+
+[`results/smolvla/`](results/smolvla) follows a different protocol: action
+error in degrees over the arm joints, and latency from vla.cpp's `vla-bench` on
+an RTX 3060 Laptop. Its table is in the
+[SmolVLA README](models/smolvla/foldquant_integration/README.md#results-so-101-3-task-checkpoint-rtx-3060-laptop).
 
 ### Reproduce the paper's LIBERO campaign (protocol P3)
 
