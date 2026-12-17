@@ -16,8 +16,9 @@ Vision, connector and the action expert are copied unchanged (float).
 
     VLA_CPP_DIR=<vla.cpp checkout> python export_fq_gguf.py \
         --in smolvla-3tasks-bf16.gguf --out smolvla-3tasks-fq-w8a8.gguf \
-        --expert $SMOLVLA_OUT/expert_codes_w8.npz
-(--llm-pad 1024 is only needed for the 4-bit VLM sites: the INT4 kernel wants K % 256 == 0.)
+        --expert $SMOLVLA_OUT/expert_codes_w8.npz --llm-pad 1024
+(--llm-pad 1024 pads K=960 -> 1024 so the fast INT8 kernel [K % 128 == 0] and
+INT4 kernel [K % 256 == 0] both apply; omit it only if keeping K=960.)
 The bf16 input GGUF comes from vla.cpp's SmolVLA converter (scripts/convert_smolvla_to_gguf.py).
 """
 from __future__ import annotations

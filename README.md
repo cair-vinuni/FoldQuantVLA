@@ -30,8 +30,11 @@ natively on the device's INT8 / INT4 tensor cores (not simulated), via
 
 - **2026-12:** SmolVLA support in [`models/smolvla`](models/smolvla/foldquant_integration/README.md):
   FoldQuant W8A8 on the VLM, the action expert and the vision encoder, deployed with
-  vla.cpp. On an RTX 3060 Laptop the full W8A8 model runs at 48.6 ms against 75.4 ms
-  in bf16, with action error below the seed-noise floor.
+  vla.cpp. On an RTX 3060 Laptop (SO-101 checkpoint, same binary and runtime), the full
+  W8A8 model runs at 48.1 ms vs 61.9 ms in bf16 (−22% from quantization, on top of −17%
+  from a fused-FA vision runtime optimization), with action error below the seed-noise floor
+  and no statistically significant drop on 800-episode LIBERO P3 (69.1% vs 71.0%, 95% CI
+  `[−5.4, +1.7]` pp).
 - **2026-10:** FoldQuant models now run in [vla.cpp](https://github.com/VinRobotics/vla.cpp)
   as well, without TensorRT. vla.cpp converts a FoldQuantVLA quantized checkpoint
   to GGUF with every quantized layer byte-identical to our TensorRT graphs, and
@@ -78,10 +81,10 @@ pinned upstream releases under `models/<family>/`. Each release adds a
 Support covers export, engine build, held-out drift, latency, LIBERO, and
 policy serving. GR00T runs LIBERO in process; π₀.₅ uses a separate upstream
 client environment and a running policy server. SmolVLA is the exception:
-it has no TensorRT engine and no LIBERO evaluator. Calibration runs in
+it has no TensorRT engine or in-repo LIBERO evaluator. Calibration runs in
 PyTorch (LeRobot), the runtime is vla.cpp at
-[`2dedd11`](https://github.com/hientran-ai/vla.cpp/tree/2dedd11d9394d0185f0066c5e035f85465e5859b), and accuracy is measured as action
-error against the bf16 reference on an SO-101 checkpoint.
+[`2dedd11`](https://github.com/hientran-ai/vla.cpp/tree/2dedd11d9394d0185f0066c5e035f85465e5859b), and evaluation covers SO-101 action error,
+SO-101 robot trials, and an 800-episode LIBERO P3 sweep through vla.cpp's client.
 
 [`results/`](results) holds the held-out drift and desktop latency records
 for the W8A8 and W4A4 arms; every table, the protocol and the LIBERO and
@@ -213,7 +216,7 @@ python scripts/results_tables.py              # the drift (protocol P2) and late
 
 [`results/smolvla/`](results/smolvla) follows a different protocol: action
 error in degrees over the arm joints, and latency from vla.cpp's `vla-bench` on
-an RTX 3060 Laptop. Its table is in the
+an RTX 3060 Laptop. Its SO-101 and LIBERO P3 (with 95% CI) tables are in the
 [SmolVLA README](models/smolvla/foldquant_integration/README.md#results-so-101-3-task-checkpoint-rtx-3060-laptop).
 
 ### Reproduce the paper's LIBERO campaign (protocol P3)
